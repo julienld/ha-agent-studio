@@ -8,13 +8,11 @@ arch:
   - aarch64
 homeassistant: "2026.12.1"
 stage: experimental
-startup: application
 boot: manual
-init: true
+# Ingress defaults to the admin-only panel on port 8099. The proxy also
+# validates the Supervisor address and the administrator group.
 ingress: true
-ingress_port: 8099
 ingress_stream: true
-panel_admin: true
 panel_icon: mdi:chat-processing-outline
 panel_title: Agent Studio
 options:

@@ -65,6 +65,13 @@ async function exercise(browser, embedded) {
         !inPrefix(url.pathname) && url.pathname !== "/ha-panel") leaks++;
   });
   const page = await context.newPage();
+  let receivedConnector = false;
+  let receivedPrivateAddress = false;
+  page.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => {
+    const message = String(payload);
+    if (message.includes("ha-mcp") && message.includes("127.0.0.1:9586/mcp")) receivedConnector = true;
+    if (message.includes("private_ingress_fixture")) receivedPrivateAddress = true;
+  }));
   const label = embedded ? "iframe" : "direct";
   if (embedded) {
     await page.route(`${origin}/ha-panel`, (route) =>
@@ -113,13 +120,37 @@ async function exercise(browser, embedded) {
     });
   }
   await context.close();
+  await check(`${label} client receives only the local connector`, async () => {
+    assert(receivedConnector);
+    assert(!receivedPrivateAddress);
+  });
   await check(`${label} requests remain under the prefix`, async () => assert.equal(leaks, 0));
+}
+
+async function mobile(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.route(`${origin}/ha-panel`, (route) => route.fulfill({
+    contentType: "text/html",
+    body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><iframe id="phone" src="${entry}settings/providers" style="width:100%;height:100vh;border:0"></iframe></body>`,
+  }));
+  await check("phone-sized iframe opens the provider sign-in screen", async () => {
+    await page.goto(`${origin}/ha-panel`);
+    const panel = page.frameLocator("#phone");
+    await panel.getByText(/codex/i).filter({visible:true}).first().waitFor();
+    const frame = page.frames().find((f) => f !== page.mainFrame());
+    assert(inPrefix(new URL(frame.url()).pathname));
+  });
+  await context.close();
 }
 
 const browser = await chromium.launch();
 try {
   await exercise(browser, false);
   await exercise(browser, true);
+  await mobile(browser);
 } catch (error) {
   if (!process.exitCode) console.error(`Ingress test failed (${error.name})`);
   process.exitCode = 1;

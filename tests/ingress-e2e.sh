@@ -24,8 +24,15 @@ cleanup() {
 }
 docker network create --subnet 172.30.32.0/28 "$network" >/dev/null
 trap cleanup EXIT
-docker run -d --name "$app" --network "$network" --ip 172.30.32.3 \
+docker create --name "$app" --network "$network" --ip 172.30.32.3 \
     --volume /data "$image" >/dev/null
+# The destination is deliberately unused. Confirm the real T3 client receives
+# its project settings, not just that the correct JSON exists on disk.
+stub=$(mktemp)
+printf '%s\n' '{"ha_mcp_url":"http://172.30.32.2:9584/private_ingress_fixture","read_only":true}' > "$stub"
+docker cp "$stub" "$app:/data/options.json"
+rm -f "$stub"
+docker start "$app" >/dev/null
 # Reuse Debian nginx from the tested image. Only the simulated HA endpoint
 # is published, on a random loopback port. Use no real options or secrets.
 docker run -d --name "$supervisor" --network "$network" --ip 172.30.32.2 \

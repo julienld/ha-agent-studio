@@ -85,7 +85,7 @@ def supervise():
               else "changes allowed")
         # Headless startup prints a pairing token and QR. Keep them out of Supervisor logs.
         children["T3"] = subprocess.Popen(
-            unprivileged("studio", "t3", "serve", "--host", "127.0.0.1", "--port", "3773",
+            unprivileged("studio", "/usr/local/bin/t3", "serve", "--host", "127.0.0.1", "--port", "3773",
                          "--no-browser", "--log-level", "warn"),
             cwd=DATA / "workspace", env=STUDIO, umask=0o077, stdout=subprocess.DEVNULL,
             stderr=subprocess.STDOUT, start_new_session=True)

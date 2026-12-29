@@ -46,16 +46,13 @@ jobs:
       - name: Lifecycle, MCP and isolation
         run: bash tests/smoke.sh studio:test
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.arch == 'amd64'
         with:
           node-version: '24'
           package-manager-cache: false
       - name: Prepare browser tests
-        if: matrix.arch == 'amd64'
         working-directory: tests/ingress-e2e
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium-headless-shell
       - name: Admin-only Ingress in a simulated Supervisor
-        if: matrix.arch == 'amd64'
         run: bash tests/ingress-e2e.sh studio:test

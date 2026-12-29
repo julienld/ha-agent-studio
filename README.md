@@ -1,5 +1,7 @@
 # Agent Studio for Home Assistant OS
 
+[Guide de démarrage en français](agent_studio/GUIDE.fr.md)
+
 [![Verify](https://github.com/julienld/ha-agent-studio/actions/workflows/verify.yml/badge.svg)](https://github.com/julienld/ha-agent-studio/actions/workflows/verify.yml)
 
 Run a T3 Code workspace in the Home Assistant sidebar and give it access to your existing [HA-MCP server](https://github.com/homeassistant-ai/ha-mcp). Connect once for the Home Assistant project, then choose a coding agent in T3. No second MCP server, host port or shared configuration folder required.
