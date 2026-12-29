@@ -1,0 +1,7 @@
+configuration:
+  ha_mcp_url:
+    name: Adresse directe de HA-MCP
+    description: "Copie l’adresse locale directe depuis HA-MCP Server → Configurer. Laisse le champ vide pour utiliser T3 seul. Garde cette adresse secrète et redémarre après avoir enregistré."
+  read_only:
+    name: Accès en lecture seule
+    description: "Demande à HA-MCP de limiter cette connexion à la lecture. Désactiver cette option autorise les modifications avec les droits de HA-MCP. Redémarre pour appliquer le changement."

@@ -1,0 +1,61 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21
+        with:
+          path: ./agent_studio
+
+  verify:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build on native hardware
+        run: |
+          docker build --build-arg BUILD_ARCH=${{ matrix.arch }} --tag studio:test agent_studio
+      - name: Unit tests
+        run: |
+          docker run --rm --network none --entrypoint python3 -v "$PWD:/src:ro" \
+            -w /src studio:test -B -m unittest discover -s tests -v
+      - name: Lifecycle, MCP and isolation
+        run: bash tests/smoke.sh studio:test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.arch == 'amd64'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare browser tests
+        if: matrix.arch == 'amd64'
+        working-directory: tests/ingress-e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium-headless-shell
+      - name: Admin-only Ingress in a simulated Supervisor
+        if: matrix.arch == 'amd64'
+        run: bash tests/ingress-e2e.sh studio:test

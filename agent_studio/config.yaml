@@ -1,0 +1,25 @@
+name: Agent Studio
+slug: agent_studio
+description: "Unofficial T3 Code workspace for a local HA-MCP server. Admins only."
+version: "0.1.0"
+url: https://github.com/julienld/ha-agent-studio
+arch:
+  - amd64
+  - aarch64
+homeassistant: "2026.12.1"
+stage: experimental
+startup: application
+boot: manual
+init: true
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_admin: true
+panel_icon: mdi:chat-processing-outline
+panel_title: Agent Studio
+options:
+  ha_mcp_url: ""
+  read_only: true
+schema:
+  ha_mcp_url: "password?"
+  read_only: bool

@@ -1,0 +1,11 @@
+Agent Studio includes adaptations of the Ingress proxy, browser shim and
+integration tests from https://github.com/Marc-Andrew1503/t3-code-for-homeassistant
+(v0.1.18). Copyright (c) 2026 The T3-Code-for-Homeassistant authors.
+The MIT license and copyright notices are included in LICENSE.
+
+This unofficial Home Assistant app installs the unmodified upstream T3 Code
+Linux release from https://github.com/pingdotgg/t3code at build time.
+It is not affiliated with, endorsed by or maintained by T3 Tools, Inc.,
+the Home Assistant project or the HA-MCP maintainers. T3 Code and the
+respective provider names belong to their owners. Upstream software and
+optional providers retain their own license and usage terms.

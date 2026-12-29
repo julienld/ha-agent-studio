@@ -1,0 +1,7 @@
+configuration:
+  ha_mcp_url:
+    name: HA-MCP direct URL
+    description: "Copy the direct local URL from HA-MCP Server → Configure. Leave blank for T3 alone. Treat the URL as a password. Restart after saving."
+  read_only:
+    name: Use the read-only endpoint
+    description: "Ask HA-MCP to restrict this connection to reads. Turning this off allows changes with HA-MCP's permissions. Restart to apply."

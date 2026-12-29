@@ -1,0 +1,33 @@
+FROM debian:trixie-slim
+
+ARG BUILD_VERSION=0.1.0
+ARG BUILD_ARCH
+LABEL io.hass.type="addon" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" \
+    io.hass.name="Agent Studio" \
+    io.hass.description="Unofficial T3 Code workspace for HA-MCP" \
+    org.opencontainers.image.source="https://github.com/julienld/ha-agent-studio"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash ca-certificates curl git jq libatomic1 nginx procps python3 ripgrep unzip util-linux xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --no-create-home --home-dir /data/home --shell /bin/bash studio \
+    && useradd --system --no-create-home --shell /usr/sbin/nologin relay
+
+COPY t3-release.json /opt/studio/
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) exit 1 ;; esac; \
+    version="$(jq -er .version /opt/studio/t3-release.json)"; \
+    checksum="$(jq -er --arg arch "$arch" '.sha256[$arch]' /opt/studio/t3-release.json)"; \
+    curl -fsSL --retry 4 --proto '=https' --proto-redir '=https' \
+        "https://github.com/pingdotgg/t3code/releases/download/v${version}/t3-${version}-linux-${arch}.tar.gz" -o /tmp/t3.tar.gz; \
+    echo "$checksum  /tmp/t3.tar.gz" | sha256sum --check --strict -; \
+    mkdir /opt/t3; tar --no-same-owner -xzf /tmp/t3.tar.gz -C /opt/t3 --strip-components=1; \
+    rm /tmp/t3.tar.gz; ln -s /opt/t3/t3 /usr/local/bin/t3; \
+    t3 --version | grep -F "$version"
+
+WORKDIR /opt/studio
+COPY ingress ./ingress
+COPY configure.py relay.py start.py ./
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD curl -fsS -o /dev/null http://127.0.0.1:3773/.well-known/t3/environment || exit 1
+ENTRYPOINT ["python3", "-I", "-u", "/opt/studio/start.py"]
