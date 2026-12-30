@@ -37,7 +37,7 @@ This is a Home Assistant OS app image. Its web UI requires the Supervisor's admi
 
 To release a change, update `agent_studio/VERSION` to a higher three-part version and add a changelog entry. For a T3 upgrade, review the upstream release and both SHA-256 values in `agent_studio/t3-release.json`. Leave the published version and image in `config.yaml` alone.
 
-On pull requests and ordinary pushes the workflow tests only. A pending version on this repository's main branch enables delivery. Native workers push the tested images under staging tags. Once both pass, the release job verifies the public multi-platform index, checks the platform labels and source revision, and downloads both images without credentials. It updates `latest` and then commits the new app version and image name on main. A stale run cannot force-push. The first publication needs the package owner to set public visibility in GHCR. To retry the same revision, use **Actions → Verify → Run workflow** on main. Version tags from a different revision are never replaced.
+On pull requests and ordinary pushes the workflow tests only. A pending version on this repository's main branch enables delivery. Native workers push the tested images under staging tags. Once both pass, the release job verifies the public multi-platform index, checks the platform labels and source revision, and downloads both images without credentials. It updates `latest` and then commits the new app version and image name on main. A stale run cannot force-push. If the package is private, the owner needs to make it public in GHCR before promotion. To retry the same revision, use **Actions → Verify → Run workflow** on main. Version tags from a different revision are never replaced.
 
 ## Development
 

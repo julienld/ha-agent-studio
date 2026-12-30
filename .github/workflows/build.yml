@@ -63,4 +63,10 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tag="ghcr.io/julienld/ha-agent-studio:ci-$GITHUB_RUN_ID-$ARCH"
           docker tag studio:test "$tag"
-          docker push "$tag"
+          # Both platforms may finish together while GHCR creates the package.
+          # Retry the same tested bytes if the registry has not settled yet.
+          for delay in 0 10 30; do
+            if (( delay )); then sleep "$delay"; fi
+            if docker push "$tag"; then exit 0; fi
+          done
+          exit 1

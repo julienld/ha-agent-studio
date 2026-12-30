@@ -15,8 +15,8 @@ candidate="ci-$GITHUB_RUN_ID"
 docker buildx imagetools create --tag "$IMAGE:$candidate" \
     "$IMAGE:$candidate-amd64" "$IMAGE:$candidate-aarch64"
 
-# GHCR creates new packages as private. Allow time for the owner to make
-# just this package public. Never advertise an image HA cannot retrieve.
+# Allow for registry propagation or an owner changing the visibility of
+# a private package. Never advertise an image HA cannot retrieve.
 deadline=$((SECONDS + 600))
 until digest=$(check "$candidate"); do
     if (( SECONDS >= deadline )); then
