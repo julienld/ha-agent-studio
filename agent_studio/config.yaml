@@ -1,7 +1,8 @@
 name: Agent Studio
 slug: agent_studio
 description: "Unofficial T3 Code workspace for a local HA-MCP server. Admins only."
-version: "0.1.0"
+version: "0.1.1"
+image: "ghcr.io/julienld/ha-agent-studio"
 url: https://github.com/julienld/ha-agent-studio
 arch:
   - amd64
