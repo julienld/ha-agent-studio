@@ -4,7 +4,7 @@ This experimental app runs an unofficial T3 Code workspace inside Home Assistant
 
 ## First run
 
-1. Install the app. Home Assistant builds it on your device and fetches a pinned T3 release. Allow several minutes and enough space for the build, the workspace and the agent you choose.
+1. Install the app. From 0.1.1 onward Home Assistant downloads a prebuilt image from GHCR for your processor. Keep enough space for the image, workspace and chosen agent.
 2. To connect an existing [HA-MCP integration](https://github.com/homeassistant-ai/ha-mcp/blob/v10.0.1/docs/in-process-server.md), open **Settings → Devices & services → HA-MCP Server → Configure**. The server entry is required. File & YAML Tools alone cannot serve MCP.
 3. If local network access is already enabled, copy the **direct access** address. Enabling it exposes the listener on your LAN, so only do this on a trusted network. Prefer a separate test server. The generated URL is a credential. Never paste it in chat, an issue, a screenshot or a log.
 4. Under **Agent Studio → Configuration**, paste it into **HA-MCP direct URL**. Leave **Use the read-only endpoint** on. Save and start the app. Restart after any change. A blank URL starts T3 without the connector.

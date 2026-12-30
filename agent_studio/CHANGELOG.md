@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Download the prebuilt Agent Studio image on both amd64 and aarch64.
+- Verify each native image and public registry access before offering an update.
+- Keep T3 Code 0.1.18, the workspace layout and the HA-MCP options unchanged.
+
 ## 0.1.0
 
 - First experimental release for Home Assistant OS on amd64 and aarch64.

@@ -12,7 +12,7 @@ Run a T3 Code workspace in the Home Assistant sidebar and give it access to your
 
 ## Try it
 
-1. On **Home Assistant OS** with Core 2026.12.1+ and Supervisor 2026.11+, [open Agent Studio](https://my.home-assistant.io/redirect/supervisor_app/?app=7b22c00b_agent_studio&repository_url=https%3A%2F%2Fgithub.com%2Fjulienld%2Fha-agent-studio). Confirm the repository and install the app. Alternatively add `https://github.com/julienld/ha-agent-studio` under **Settings → Apps → Install app → Repositories**. The first installation builds locally for amd64 or aarch64 and downloads the pinned Linux release.
+1. On **Home Assistant OS** with Core 2026.12.1+ and Supervisor 2026.11+, [open Agent Studio](https://my.home-assistant.io/redirect/supervisor_app/?app=7b22c00b_agent_studio&repository_url=https%3A%2F%2Fgithub.com%2Fjulienld%2Fha-agent-studio). Confirm the repository and install the app. Alternatively add `https://github.com/julienld/ha-agent-studio` under **Settings → Apps → Install app → Repositories**. Starting with 0.1.1, Supervisor pulls the prebuilt image for amd64 or aarch64 from GitHub Container Registry.
 2. For HA-MCP, copy the **direct access** URL from **HA-MCP Server → Configure** into **Agent Studio → Configuration → HA-MCP direct URL**. It is a password. Use only on a trusted LAN. Keep **read-only** enabled. Leaving the URL blank starts a standalone workspace.
 3. Start the app and choose **Open Web UI**. Use **Settings → Providers** to install and sign in to one provider such as Codex CLI. Open a new thread in the **Home Assistant** project and ask it to check a sensor using HA-MCP.
 
@@ -23,6 +23,21 @@ Run a T3 Code workspace in the Home Assistant sidebar and give it access to your
 The connector forwards requests to one fixed, generated local HA-MCP address using the stateless HTTP transport. It defaults to the server's `/readonly` route. This scopes that connection only. The agent still has shell and network access. Provider credentials, conversations and Supervisor options can be present in backups. Clearing the URL and restarting removes the managed connection.
 
 This version requires a one-time manual URL. It does not inspect other apps' logs, change HA-MCP or request a Supervisor API token. App updates use Home Assistant's repository mechanism. T3 is pinned so the browser integration and the project database layout can be checked before each update.
+
+## Docker images and updates
+
+[Container registry](https://github.com/julienld/ha-agent-studio/pkgs/container/ha-agent-studio) · [Build and delivery history](https://github.com/julienld/ha-agent-studio/actions/workflows/verify.yml)
+
+```sh
+docker pull ghcr.io/julienld/ha-agent-studio:0.1.1
+docker run --rm --entrypoint t3 ghcr.io/julienld/ha-agent-studio:0.1.1 --version
+```
+
+This is a Home Assistant OS app image. Its web UI requires the Supervisor's admin Ingress session. Publishing a port on a standalone Docker host does not provide that session. The registry exposes versioned tags and `latest`. Home Assistant always uses the specific version in `agent_studio/config.yaml`.
+
+To release a change, update `agent_studio/VERSION` to a higher three-part version and add a changelog entry. For a T3 upgrade, review the upstream release and both SHA-256 values in `agent_studio/t3-release.json`. Leave the published version and image in `config.yaml` alone.
+
+On pull requests and ordinary pushes the workflow tests only. A pending version on this repository's main branch enables delivery. Native workers push the tested images under staging tags. Once both pass, the release job verifies the public multi-platform index, checks the platform labels and source revision, and downloads both images without credentials. It updates `latest` and then commits the new app version and image name on main. A stale run cannot force-push. The first publication needs the package owner to set public visibility in GHCR. To retry the same revision, use **Actions → Verify → Run workflow** on main. Version tags from a different revision are never replaced.
 
 ## Development
 

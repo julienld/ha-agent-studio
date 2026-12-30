@@ -1,11 +1,16 @@
 FROM debian:trixie-slim
 
-ARG BUILD_VERSION=0.1.0
+ARG BUILD_VERSION=dev
 ARG BUILD_ARCH
+ARG BUILD_REVISION=local
 LABEL io.hass.type="addon" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" \
     io.hass.name="Agent Studio" \
     io.hass.description="Unofficial T3 Code workspace for HA-MCP" \
-    org.opencontainers.image.source="https://github.com/julienld/ha-agent-studio"
+    org.opencontainers.image.source="https://github.com/julienld/ha-agent-studio" \
+    org.opencontainers.image.version="${BUILD_VERSION}" \
+    org.opencontainers.image.revision="${BUILD_REVISION}" \
+    org.opencontainers.image.title="Agent Studio" \
+    org.opencontainers.image.description="Unofficial T3 Code workspace for Home Assistant OS with an optional HA-MCP connector"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash ca-certificates curl git jq libatomic1 nginx procps python3 ripgrep unzip util-linux xz-utils \
@@ -27,6 +32,7 @@ RUN set -eu; \
 
 WORKDIR /opt/studio
 COPY ingress ./ingress
+COPY NOTICES.txt ./
 COPY configure.py relay.py start.py ./
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
     CMD curl -fsS -o /dev/null http://127.0.0.1:3773/.well-known/t3/environment || exit 1

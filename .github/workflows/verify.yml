@@ -12,47 +12,80 @@ jobs:
   metadata:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.pending == 'true' && github.repository == 'julienld/ha-agent-studio' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate the proposed app metadata
+        id: plan
+        run: python3 scripts/release.py --render >> "$GITHUB_OUTPUT"
       - uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21
         with:
           path: ./agent_studio
 
   verify:
-    name: Linux ${{ matrix.arch }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    needs: metadata
+    if: needs.metadata.outputs.release != 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.metadata.outputs.version }}
+
+  stage:
+    needs: metadata
+    if: needs.metadata.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.metadata.outputs.version }}
+      stage: true
+
+  publish:
+    needs: [metadata, stage]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: agent-studio-registry
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+      IMAGE: ghcr.io/julienld/ha-agent-studio
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build on native hardware
+      - name: Publish a multi-platform image and pull both platforms anonymously
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh
+
+  announce:
+    needs: [metadata, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Offer the verified version in Home Assistant
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+          EXPECTED: ${{ needs.publish.outputs.digest }}
         run: |
-          docker build --build-arg BUILD_ARCH=${{ matrix.arch }} --tag studio:test agent_studio
-      - name: Unit tests
-        run: |
-          docker run --rm --network none --entrypoint python3 -v "$PWD:/src:ro" \
-            -w /src studio:test -B -m unittest discover -s tests -v
-      - name: Lifecycle, MCP and isolation
-        run: bash tests/smoke.sh studio:test
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - name: Prepare browser tests
-        working-directory: tests/ingress-e2e
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium-headless-shell
-      - name: Admin-only Ingress in a simulated Supervisor
-        run: bash tests/ingress-e2e.sh studio:test
+          set -euo pipefail
+          test "$(python3 scripts/check_image.py "$VERSION" --version "$VERSION" --revision "$GITHUB_SHA")" = "$EXPECTED"
+          python3 scripts/release.py --render
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- agent_studio/config.yaml
+          git commit -m "Publish Agent Studio $VERSION for Home Assistant" -m "Image: ghcr.io/julienld/ha-agent-studio@$EXPECTED"
+          # A new push on main must never be overwritten by a slower release.
+          git push origin HEAD:refs/heads/main

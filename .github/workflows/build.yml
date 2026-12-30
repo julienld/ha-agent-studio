@@ -1,0 +1,66 @@
+name: Test native images
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      stage:
+        default: false
+        type: boolean
+
+jobs:
+  verify:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build on native hardware
+        run: |
+          docker build --provenance=false --load --pull \
+            --build-arg BUILD_ARCH=${{ matrix.arch }} \
+            --build-arg BUILD_VERSION=${{ inputs.version }} \
+            --build-arg BUILD_REVISION="$GITHUB_SHA" \
+            --tag studio:test agent_studio
+      - name: Unit tests
+        run: |
+          docker run --rm --network none --entrypoint python3 -v "$PWD:/src:ro" \
+            -w /src studio:test -B -m unittest discover -s tests -v
+      - name: Lifecycle, MCP and isolation
+        run: bash tests/smoke.sh studio:test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare browser tests
+        working-directory: tests/ingress-e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium-headless-shell
+      - name: Admin-only Ingress in a simulated Supervisor
+        run: bash tests/ingress-e2e.sh studio:test
+      - name: Stage the exact tested image
+        if: inputs.stage && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io >/dev/null 2>&1' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="ghcr.io/julienld/ha-agent-studio:ci-$GITHUB_RUN_ID-$ARCH"
+          docker tag studio:test "$tag"
+          docker push "$tag"
