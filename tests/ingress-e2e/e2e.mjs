@@ -146,11 +146,177 @@ async function mobile(browser) {
   await context.close();
 }
 
+// Run in the HA parent document. Only the setup iframe comes from the image.
+function mockHomeAssistant({ slug, prefix, address }) {
+  const repository = "7b22c00b";
+  const url = "https://github.com/julienld/ha-agent-studio";
+  const addon = `/addons/${slug}`;
+  const flow = "config/config_entries/options/flow";
+  const calls = window.setupCalls = {
+    total: 0, started: 0, aborted: 0, validated: [], writes: [], verified: false, unexpected: 0,
+  };
+  let options = { ha_mcp_url: "", read_only: true };
+  function unexpected() {
+    calls.unexpected++;
+    throw new Error("Unexpected Home Assistant call");
+  }
+  document.querySelector("home-assistant").hass = {
+    user: { is_admin: true },
+    async callWS({ type, domain, method, endpoint, data }) {
+      calls.total++;
+      if (type === "config_entries/get" && domain === "ha_mcp_tools") {
+        return [{
+          domain, title: "HA-MCP Server", unique_id: "ha_mcp_tools-server",
+          state: "loaded", supports_options: true, entry_id: "01ABCDEF",
+        }];
+      }
+      if (type !== "supervisor/api") return unexpected();
+      if (method === "get" && endpoint === "/store") {
+        return { repositories: [{ slug: repository, source: url }] };
+      }
+      if (method === "get" && endpoint === `${addon}/info`) {
+        if (calls.writes.length) calls.verified = true;
+        return {
+          slug, repository, url, version: "0.1.2", protected: true, ingress: true,
+          ingress_url: `${prefix}/`, state: "started", options: { ...options },
+        };
+      }
+      if (method === "post" && endpoint === `${addon}/options/validate`) {
+        calls.validated.push(structuredClone(data));
+        return { valid: true, pwned: null };
+      }
+      if (method === "post" && endpoint === `${addon}/options`) {
+        if (!calls.validated.length) return unexpected();
+        options = structuredClone(data.options);
+        calls.writes.push(options);
+        return {};
+      }
+      return unexpected();
+    },
+    async callApi(method, path, data) {
+      calls.total++;
+      if (method === "POST" && path === flow && data.handler === "01ABCDEF") {
+        calls.started++;
+        return {
+          type: "form", handler: "01ABCDEF", flow_id: "flow123", step_id: "init",
+          description_placeholders: { connect_url: `Connect URLs:\n- ${address} (direct access)` },
+        };
+      }
+      if (method === "DELETE" && path === `${flow}/flow123`) {
+        calls.aborted++;
+        return {};
+      }
+      return unexpected();
+    },
+  };
+}
+
+async function setup(browser) {
+  const slug = "7b22c00b_agent_studio";
+  const parent = `${origin}/app/${slug}`;
+  const assets = `${entry}_ingress/setup/`;
+  const secret = "private_mocking_fixture";
+  const address = `http://192.168.1.12:9584/${secret}`;
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  const page = await context.newPage();
+  let leaks = 0;
+  await context.routeWebSocket("**/*", (socket) => {
+    leaks++;
+    return socket.close();
+  });
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const url = request.url();
+    if (request.method() !== "GET" || (url !== parent && !url.startsWith(assets)) ||
+        url.includes(secret) || JSON.stringify(await request.allHeaders()).includes(secret)) {
+      leaks++;
+      return route.abort();
+    }
+    if (url === parent) {
+      return route.fulfill({ contentType: "text/html", body: "<home-assistant></home-assistant>" });
+    }
+    return route.continue();
+  });
+  const panel = page.frameLocator("#setup");
+  const calls = () => page.evaluate(() => window.setupCalls);
+  async function open(admin) {
+    await page.evaluate(({ admin, src }) => new Promise((resolve) => {
+      document.querySelector("home-assistant").hass.user.is_admin = admin;
+      document.querySelector("#setup")?.remove();
+      const iframe = document.createElement("iframe");
+      iframe.id = "setup";
+      iframe.onload = () => resolve();
+      iframe.src = src;
+      document.body.append(iframe);
+    }), { admin, src: `${assets}index.html` });
+  }
+  async function expectPrivate() {
+    const exposed = await page.evaluate((secret) =>
+      [document, document.querySelector("#setup").contentDocument].some((doc) =>
+        doc.documentElement.outerHTML.includes(secret) ||
+        [...doc.querySelectorAll("input,textarea")].some((field) => field.value.includes(secret))
+      ), secret);
+    assert(!exposed);
+    assert.equal((await calls()).unexpected, 0);
+  }
+  async function expectState(state) {
+    await panel.locator(`#status[data-state="${state}"]`).waitFor();
+    await expectPrivate();
+  }
+
+  await check("setup waits for admin consent and closes the HA-MCP flow without saving", async () => {
+    await page.goto(parent);
+    await page.evaluate(mockHomeAssistant, { slug, prefix, address });
+    await open(true);
+    await panel.locator("#discover").waitFor();
+    await expectPrivate();
+    assert.equal((await calls()).total, 0);
+    await panel.locator("#discover").click();
+    await expectState("ready");
+    const result = await calls();
+    assert.equal(result.started, 1);
+    assert.equal(result.aborted, 1);
+    assert.equal(result.writes.length, 0);
+    assert(await panel.locator("#restart").isHidden());
+  });
+  await check("setup validates and verifies read-only options before offering restart", async () => {
+    await panel.locator("#apply").click();
+    await expectState("saved");
+    const result = await calls();
+    const expected = { ha_mcp_url: address, read_only: true };
+    assert.deepEqual(result.validated, [expected]);
+    assert.deepEqual(result.writes, [expected]);
+    assert(result.verified);
+    await panel.locator("#restart").waitFor();
+  });
+  await check("setup recognizes an existing connection without a second write", async () => {
+    await open(true);
+    await panel.locator("#discover").click();
+    await expectState("connected");
+    const result = await calls();
+    assert.equal(result.started, result.aborted);
+    assert.equal(result.writes.length, 1);
+    assert(await panel.locator("#apply").isHidden());
+  });
+  await check("setup denies non-admins before any HA calls", async () => {
+    const before = await calls();
+    await open(false);
+    if (await panel.locator("#status").getAttribute("data-state") !== "error") {
+      await panel.locator("#discover").click();
+    }
+    await expectState("error");
+    assert.equal((await calls()).total, before.total);
+  });
+  await context.close();
+  await check("setup only requests its own static assets", async () => assert.equal(leaks, 0));
+}
+
 const browser = await chromium.launch();
 try {
   await exercise(browser, false);
   await exercise(browser, true);
   await mobile(browser);
+  await setup(browser);
 } catch (error) {
   if (!process.exitCode) console.error(`Ingress test failed (${error.name})`);
   process.exitCode = 1;

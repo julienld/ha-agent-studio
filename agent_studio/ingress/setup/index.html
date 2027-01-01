@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Agent Studio · HA-MCP</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.mjs"></script>
+</head>
+<body>
+<main>
+  <header><span class="mark" aria-hidden="true">›_</span> Agent Studio</header>
+  <h1 id="title">Connect HA-MCP</h1>
+  <p id="intro">Discover the local HA-MCP server using your current Home Assistant admin session. Agent Studio never needs an administrator token.</p>
+  <section aria-live="polite" aria-atomic="true">
+    <div id="status" data-state="idle">Ready to check</div>
+    <p id="detail">The assistant opens and closes the configuration form without changing HA-MCP. Nothing is saved until you confirm.</p>
+  </section>
+  <div class="actions">
+    <button id="discover" type="button">Find HA-MCP</button>
+    <button id="apply" type="button" hidden>Connect read-only</button>
+    <button id="restart" type="button" hidden>Restart Agent Studio</button>
+    <a id="open" href="../../?workspace=1">Open T3</a>
+  </div>
+  <p class="fine" id="note">All admins using this workspace share its connections. Provider accounts are configured separately in T3.</p>
+</main>
+</body>
+</html>

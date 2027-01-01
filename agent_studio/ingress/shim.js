@@ -12,6 +12,19 @@
   if (!P || window.__T3_INGRESS_SHIM__) return;
   window.__T3_INGRESS_SHIM__ = true;
 
+  // Use a separate document for pairing. No HA requests in the T3 client.
+  if (window.parent !== window && location.pathname === P + "/" &&
+      !new URLSearchParams(location.search).has("workspace")) {
+    var setup = !!window.__STUDIO_SETUP__;
+    try {
+      setup ||= new URLSearchParams(window.parent.location.search).get("setup") === "ha-mcp";
+    } catch { /* A cross-origin parent cannot authorize configuration. */ }
+    if (setup) {
+      location.replace(P + "/_ingress/setup/index.html");
+      return;
+    }
+  }
+
   function fix(input, wsScheme) {
     if (input == null) return input;
     var s = String(input);

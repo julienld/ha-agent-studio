@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Find the HA-MCP Server direct address from Home Assistant’s admin interface.
+- Save the read-only connection after confirmation, preserving other settings.
+- Keep the manual URL fallback and require a separate click to restart the app.
+
 ## 0.1.1
 
 - Download the prebuilt Agent Studio image on both amd64 and aarch64.

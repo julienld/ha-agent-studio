@@ -44,6 +44,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Check the setup assistant
+        run: node --test tests/setup-*.test.mjs
       - name: Prepare browser tests
         working-directory: tests/ingress-e2e
         run: |

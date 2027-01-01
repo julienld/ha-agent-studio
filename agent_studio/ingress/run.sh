@@ -23,6 +23,12 @@ t3_auth() {
 }
 
 install -d -m 0700 "$runtime"
+# Only the presence of a connector is exposed to the launch page.
+if [[ ${STUDIO_SETUP:-0} == 1 ]]; then
+    echo 'set $studio_setup 1;' > "$runtime/state.conf"
+else
+    echo 'set $studio_setup 0;' > "$runtime/state.conf"
+fi
 until curl -fs --max-time 2 -o /dev/null "$server/.well-known/t3/environment"; do
     (( SECONDS < 120 )) || fail "T3 did not become ready"
     sleep 1

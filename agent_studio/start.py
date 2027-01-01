@@ -90,7 +90,8 @@ def supervise():
             cwd=DATA / "workspace", env=STUDIO, umask=0o077, stdout=subprocess.DEVNULL,
             stderr=subprocess.STDOUT, start_new_session=True)
         children["Ingress"] = subprocess.Popen(
-            ["/bin/bash", APP / "ingress/run.sh"], env=BASE, start_new_session=True)
+            ["/bin/bash", APP / "ingress/run.sh"],
+            env={**BASE, "STUDIO_SETUP": "0" if connected else "1"}, start_new_session=True)
         while not stopping:
             for name, process in children.items():
                 if process.poll() is not None:
